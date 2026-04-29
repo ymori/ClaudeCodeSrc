@@ -1,4 +1,5 @@
-from datetime import date
+from datetime import datetime
 
-today = date.today()
-print(f"今日の日付: {today.strftime('%Y年%m月%d日')}")
+now = datetime.now()
+print(f"今日の日付: {now.strftime('%Y年%m月%d日')}")
+print(f"現在の時刻: {now.strftime('%H時%M分%S秒')}")
