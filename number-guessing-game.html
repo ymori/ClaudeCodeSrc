@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>数当てゲーム</title>
+<style>
+  body {
+    font-family: "Helvetica Neue", Arial, sans-serif;
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    min-height: 100vh;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #333;
+  }
+  .card {
+    background: #fff;
+    padding: 32px 40px;
+    border-radius: 12px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+    width: 360px;
+    text-align: center;
+  }
+  h1 { margin-top: 0; color: #4a4a8a; }
+  p.desc { color: #666; font-size: 14px; }
+  input[type="number"] {
+    width: 120px;
+    padding: 10px;
+    font-size: 18px;
+    border: 2px solid #ccc;
+    border-radius: 6px;
+    text-align: center;
+  }
+  input[type="number"]:focus {
+    outline: none;
+    border-color: #667eea;
+  }
+  button {
+    padding: 10px 18px;
+    font-size: 16px;
+    border: none;
+    border-radius: 6px;
+    background: #667eea;
+    color: #fff;
+    cursor: pointer;
+    margin-left: 6px;
+    transition: background 0.2s;
+  }
+  button:hover { background: #5563c1; }
+  button.reset { background: #999; }
+  button.reset:hover { background: #777; }
+  #message {
+    margin-top: 18px;
+    font-size: 18px;
+    min-height: 28px;
+    font-weight: bold;
+  }
+  #attempts { color: #666; font-size: 14px; margin-top: 8px; }
+  .high { color: #e74c3c; }
+  .low { color: #3498db; }
+  .win { color: #27ae60; }
+  .err { color: #e67e22; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1>数当てゲーム</h1>
+    <p class="desc">1〜100の数字を当ててください</p>
+    <div>
+      <input type="number" id="guess" min="1" max="100" placeholder="?">
+      <button id="submit">推測</button>
+    </div>
+    <div id="message"></div>
+    <div id="attempts">試行回数: 0</div>
+    <button class="reset" id="reset">リセット</button>
+  </div>
+
+<script>
+  const MIN = 1, MAX = 100;
+  let answer, attempts;
+
+  const guessInput = document.getElementById('guess');
+  const submitBtn  = document.getElementById('submit');
+  const resetBtn   = document.getElementById('reset');
+  const messageEl  = document.getElementById('message');
+  const attemptsEl = document.getElementById('attempts');
+
+  function init() {
+    answer = Math.floor(Math.random() * (MAX - MIN + 1)) + MIN;
+    attempts = 0;
+    messageEl.textContent = '';
+    messageEl.className = '';
+    attemptsEl.textContent = '試行回数: 0';
+    guessInput.value = '';
+    guessInput.disabled = false;
+    submitBtn.disabled = false;
+    guessInput.focus();
+  }
+
+  function check() {
+    const value = Number(guessInput.value);
+    if (!Number.isInteger(value) || value < MIN || value > MAX) {
+      messageEl.textContent = `${MIN}〜${MAX}の整数を入力してください`;
+      messageEl.className = 'err';
+      return;
+    }
+    attempts++;
+    attemptsEl.textContent = `試行回数: ${attempts}`;
+
+    if (value === answer) {
+      messageEl.textContent = `🎉 正解! ${attempts}回で当たりました`;
+      messageEl.className = 'win';
+      guessInput.disabled = true;
+      submitBtn.disabled = true;
+    } else if (value < answer) {
+      messageEl.textContent = 'もっと大きい数です ↑';
+      messageEl.className = 'low';
+    } else {
+      messageEl.textContent = 'もっと小さい数です ↓';
+      messageEl.className = 'high';
+    }
+    guessInput.select();
+  }
+
+  submitBtn.addEventListener('click', check);
+  resetBtn.addEventListener('click', init);
+  guessInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') check();
+  });
+
+  init();
+</script>
+</body>
+</html>
