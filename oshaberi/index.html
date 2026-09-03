@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>おしゃべりあいさつ</title>
+<style>
+  :root {
+    --bg: #fff7ed;
+    --card: #ffffff;
+    --text: #3f3227;
+    --muted: #8a7a6a;
+    --accent: #f59e0b;
+    --accent-dark: #d97706;
+    --border: #f0e0cc;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Hiragino Sans", "Yu Gothic", "Meiryo", system-ui, sans-serif;
+    display: flex;
+    justify-content: center;
+    padding: 24px 16px 48px;
+  }
+  .app { width: 100%; max-width: 640px; }
+  h1 {
+    font-size: 1.5rem;
+    margin: 0 0 4px;
+    text-align: center;
+  }
+  .sub {
+    text-align: center;
+    color: var(--muted);
+    font-size: 0.85rem;
+    margin-bottom: 20px;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 20px;
+    margin-bottom: 16px;
+    box-shadow: 0 2px 10px rgba(120, 90, 50, 0.06);
+  }
+  .now {
+    text-align: center;
+  }
+  .now .greeting {
+    font-size: 2rem;
+    font-weight: 700;
+    margin: 8px 0 12px;
+    min-height: 2.4rem;
+  }
+  .now .clock {
+    color: var(--muted);
+    font-size: 0.9rem;
+  }
+  button {
+    font-family: inherit;
+    cursor: pointer;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: #fffaf2;
+    color: var(--text);
+    font-size: 1rem;
+    padding: 12px 14px;
+    transition: transform 0.05s ease, background 0.15s ease;
+  }
+  button:hover { background: #fdf0dc; }
+  button:active { transform: scale(0.97); }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  .primary {
+    background: var(--accent);
+    border-color: var(--accent-dark);
+    color: #fff;
+    font-weight: 700;
+    width: 100%;
+    padding: 14px;
+    font-size: 1.05rem;
+  }
+  .primary:hover { background: var(--accent-dark); }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 10px;
+  }
+  h2 {
+    font-size: 0.95rem;
+    margin: 0 0 12px;
+    color: var(--muted);
+    font-weight: 600;
+  }
+  .row { display: flex; gap: 10px; }
+  input[type="text"] {
+    flex: 1;
+    font-family: inherit;
+    font-size: 1rem;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: #fffaf2;
+    color: var(--text);
+  }
+  input[type="text"]:focus { outline: 2px solid var(--accent); }
+  label.slider {
+    display: block;
+    font-size: 0.85rem;
+    color: var(--muted);
+    margin-bottom: 12px;
+  }
+  label.slider input { width: 100%; }
+  select {
+    width: 100%;
+    font-family: inherit;
+    font-size: 0.95rem;
+    padding: 10px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: #fffaf2;
+    color: var(--text);
+    margin-bottom: 12px;
+  }
+  .status {
+    text-align: center;
+    color: var(--muted);
+    font-size: 0.85rem;
+    min-height: 1.2rem;
+  }
+  .error {
+    background: #fee2e2;
+    border-color: #fca5a5;
+    color: #991b1b;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <h1>おしゃべりあいさつ</h1>
+  <p class="sub">ボタンを押すと、あいさつを声で読み上げます</p>
+
+  <div class="card now">
+    <div class="clock" id="clock">--:--:--</div>
+    <div class="greeting" id="autoGreeting">こんにちは</div>
+    <button class="primary" id="speakAuto">今のあいさつを読み上げる</button>
+  </div>
+
+  <div class="card">
+    <h2>あいさつを選ぶ</h2>
+    <div class="grid" id="phrases"></div>
+  </div>
+
+  <div class="card">
+    <h2>自由に入力して読み上げ</h2>
+    <div class="row">
+      <input type="text" id="customText" placeholder="読み上げたい言葉を入力" maxlength="200">
+      <button id="speakCustom">読む</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>声の設定</h2>
+    <select id="voiceSelect"></select>
+    <label class="slider">
+      速さ <span id="rateValue">1.0</span>
+      <input type="range" id="rate" min="0.5" max="2" step="0.1" value="1">
+    </label>
+    <label class="slider">
+      高さ <span id="pitchValue">1.0</span>
+      <input type="range" id="pitch" min="0" max="2" step="0.1" value="1">
+    </label>
+    <button id="stop">読み上げを止める</button>
+  </div>
+
+  <p class="status" id="status"></p>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var synth = window.speechSynthesis;
+  var statusEl = document.getElementById("status");
+
+  // 時間帯ごとのあいさつ（開始時刻の降順で判定する）
+  var TIME_GREETINGS = [
+    { from: 22, text: "おやすみなさい" },
+    { from: 18, text: "こんばんは" },
+    { from: 11, text: "こんにちは" },
+    { from: 5,  text: "おはようございます" },
+    { from: 0,  text: "おやすみなさい" }
+  ];
+
+  var PHRASES = [
+    "おはようございます",
+    "こんにちは",
+    "こんばんは",
+    "おやすみなさい",
+    "はじめまして",
+    "いってきます",
+    "ただいま",
+    "おかえりなさい",
+    "ありがとうございます",
+    "おつかれさまでした",
+    "いただきます",
+    "またあしたね"
+  ];
+
+  var voices = [];
+
+  function greetingForHour(hour) {
+    for (var i = 0; i < TIME_GREETINGS.length; i++) {
+      if (hour >= TIME_GREETINGS[i].from) return TIME_GREETINGS[i].text;
+    }
+    return "こんにちは";
+  }
+
+  function updateClock() {
+    var now = new Date();
+    var pad = function (n) { return String(n).padStart(2, "0"); };
+    document.getElementById("clock").textContent =
+      pad(now.getHours()) + ":" + pad(now.getMinutes()) + ":" + pad(now.getSeconds());
+    document.getElementById("autoGreeting").textContent = greetingForHour(now.getHours());
+  }
+
+  function speak(text) {
+    if (!text) return;
+    if (!synth) {
+      statusEl.textContent = "このブラウザは読み上げに対応していません";
+      return;
+    }
+    synth.cancel();
+    var u = new SpeechSynthesisUtterance(text);
+    var selected = voices[document.getElementById("voiceSelect").value];
+    if (selected) {
+      u.voice = selected;
+      u.lang = selected.lang;
+    } else {
+      u.lang = "ja-JP";
+    }
+    u.rate = parseFloat(document.getElementById("rate").value);
+    u.pitch = parseFloat(document.getElementById("pitch").value);
+    u.onstart = function () { statusEl.textContent = "🔊 " + text; };
+    u.onend = function () { statusEl.textContent = ""; };
+    u.onerror = function () { statusEl.textContent = "読み上げに失敗しました"; };
+    synth.speak(u);
+  }
+
+  function loadVoices() {
+    if (!synth) return;
+    var all = synth.getVoices();
+    if (!all.length) return;
+    // 日本語の声を先頭に並べる
+    var ja = all.filter(function (v) { return v.lang.indexOf("ja") === 0; });
+    var other = all.filter(function (v) { return v.lang.indexOf("ja") !== 0; });
+    voices = ja.concat(other);
+
+    var select = document.getElementById("voiceSelect");
+    select.innerHTML = "";
+    voices.forEach(function (v, i) {
+      var opt = document.createElement("option");
+      opt.value = i;
+      opt.textContent = v.name + "（" + v.lang + "）";
+      select.appendChild(opt);
+    });
+    if (!ja.length) {
+      statusEl.textContent = "日本語の音声が見つかりません。OSの音声設定で日本語の声を追加してください";
+    }
+  }
+
+  // あいさつボタンを並べる
+  var grid = document.getElementById("phrases");
+  PHRASES.forEach(function (text) {
+    var btn = document.createElement("button");
+    btn.textContent = text;
+    btn.addEventListener("click", function () { speak(text); });
+    grid.appendChild(btn);
+  });
+
+  document.getElementById("speakAuto").addEventListener("click", function () {
+    speak(document.getElementById("autoGreeting").textContent);
+  });
+
+  var customInput = document.getElementById("customText");
+  function speakCustom() { speak(customInput.value.trim()); }
+  document.getElementById("speakCustom").addEventListener("click", speakCustom);
+  customInput.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") speakCustom();
+  });
+
+  document.getElementById("stop").addEventListener("click", function () {
+    if (synth) synth.cancel();
+    statusEl.textContent = "";
+  });
+
+  ["rate", "pitch"].forEach(function (id) {
+    var input = document.getElementById(id);
+    var out = document.getElementById(id + "Value");
+    input.addEventListener("input", function () {
+      out.textContent = parseFloat(input.value).toFixed(1);
+    });
+  });
+
+  if (!synth) {
+    statusEl.textContent = "このブラウザは音声読み上げ（Web Speech API）に対応していません";
+    document.getElementById("speakAuto").disabled = true;
+  } else {
+    loadVoices();
+    synth.addEventListener("voiceschanged", loadVoices);
+  }
+
+  updateClock();
+  setInterval(updateClock, 1000);
+})();
+</script>
+</body>
+</html>
